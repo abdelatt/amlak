@@ -1,0 +1,224 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Helper Functions ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // Role-based access (Bootstrapped Admin)
+    function isAdmin() {
+      return isSignedIn() && 
+             request.auth.token.email == "abdelatty.mansour1980@gmail.com" && 
+             request.auth.token.email_verified == true;
+    }
+
+    // --- Validation Blueprints ---
+
+    function isValidBuilding(data) {
+      return data.keys().hasAll(['id', 'name', 'address', 'floors', 'apartmentsPerFloor']) &&
+             data.id is string && data.id.size() <= 128 &&
+             data.name is string && data.name.size() <= 200 &&
+             data.address is string && data.address.size() <= 500 &&
+             data.floors is number && data.floors > 0 &&
+             data.apartmentsPerFloor is number && data.apartmentsPerFloor >= 0;
+    }
+
+    function isValidApartment(data) {
+      return data.keys().hasAll(['id', 'buildingId', 'floorNumber', 'apartmentNumber', 'status', 'price']) &&
+             data.id is string && data.id.size() <= 128 &&
+             data.buildingId is string && data.buildingId.size() <= 128 &&
+             data.floorNumber is number &&
+             data.apartmentNumber is string && data.apartmentNumber.size() <= 20 &&
+             data.status in ['available', 'occupied', 'maintenance'] &&
+             data.price is number;
+    }
+
+    function isValidTenant(data) {
+      return data.keys().hasAll(['id', 'name', 'phone', 'idNumber']) &&
+             data.id is string && data.id.size() <= 128 &&
+             data.name is string && data.name.size() <= 200 &&
+             data.phone is string && data.phone.size() <= 30 &&
+             data.idNumber is string && data.idNumber.size() <= 50;
+    }
+
+    function isValidContract(data) {
+      return data.keys().hasAll(['id', 'apartmentId', 'tenantId', 'startDate', 'endDate', 'annualRent', 'deposit', 'paymentFrequency', 'status']) &&
+             data.id is string && data.id.size() <= 128 &&
+             data.apartmentId is string && data.apartmentId.size() <= 128 &&
+             data.tenantId is string && data.tenantId.size() <= 128 &&
+             data.startDate is string && data.startDate.size() == 10 &&
+             data.endDate is string && data.endDate.size() == 10 &&
+             data.annualRent is number &&
+             data.deposit is number &&
+             data.paymentFrequency in ['monthly', 'quarterly', 'semi-annually', 'annually'] &&
+             data.status in ['active', 'expired', 'terminated'];
+    }
+
+    function isValidInvoice(data) {
+      return data.keys().hasAll(['id', 'contractId', 'amount', 'dueDate', 'status', 'description', 'category']) &&
+             data.id is string && data.id.size() <= 128 &&
+             data.contractId is string && data.contractId.size() <= 128 &&
+             data.amount is number &&
+             data.dueDate is string && data.dueDate.size() == 10 &&
+             data.status in ['paid', 'unpaid', 'overdue'] &&
+             data.category in ['rent', 'deposit', 'other'] &&
+             data.description is string && data.description.size() <= 500;
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll(['id', 'type', 'title', 'message', 'date', 'isRead']) &&
+             data.id is string && data.id.size() <= 128 &&
+             data.type in ['contract_expiry', 'rent_due', 'maintenance', 'system'] &&
+             data.title is string && data.title.size() <= 200 &&
+             data.message is string && data.message.size() <= 1000 &&
+             data.date is string && data.date.size() == 10 &&
+             data.isRead is bool;
+    }
+
+    function isValidMaintenanceRequest(data) {
+      return data.keys().hasAll(['id', 'apartmentId', 'title', 'description', 'status', 'priority', 'date']) &&
+             data.id is string && data.id.size() <= 128 &&
+             data.apartmentId is string && data.apartmentId.size() <= 128 &&
+             data.title is string && data.title.size() <= 200 &&
+             data.description is string && data.description.size() <= 2000 &&
+             data.status in ['pending', 'in_progress', 'completed', 'cancelled'] &&
+             data.priority in ['low', 'medium', 'high'] &&
+             data.date is string && data.date.size() == 10;
+    }
+
+    function isValidExpense(data) {
+      return data.keys().hasAll(['id', 'category', 'amount', 'date', 'description']) &&
+             data.id is string && data.id.size() <= 128 &&
+             data.category in ['maintenance', 'utilities', 'salaries', 'other'] &&
+             data.amount is number &&
+             data.date is string && data.date.size() == 10 &&
+             data.description is string && data.description.size() <= 500;
+    }
+
+    function isValidTreasury(data) {
+      return data.keys().hasAll(['id', 'name', 'balance', 'type']) &&
+             data.id is string && data.id.size() <= 128 &&
+             data.name is string && data.name.size() <= 100 &&
+             data.balance is number &&
+             data.type in ['cash', 'bank'];
+    }
+
+    function isValidSystemSettings(data) {
+      return data.keys().hasAll(['vatRate', 'currency', 'companyName', 'vatNumber']) &&
+             data.vatRate is number &&
+             data.currency is string && data.currency.size() <= 10 &&
+             data.companyName is string && data.companyName.size() <= 200 &&
+             data.vatNumber is string && data.vatNumber.size() <= 50;
+    }
+
+    function isValidNotificationSettings(data) {
+      return data.keys().hasAll(['contractExpiry', 'expiryReminderDays', 'rentDue', 'maintenance']) &&
+             data.contractExpiry is bool &&
+             data.expiryReminderDays is number &&
+             data.rentDue is bool &&
+             data.maintenance is bool;
+    }
+
+    // --- Collection Rules ---
+
+    match /buildings/{buildingId} {
+      allow read: if isAdmin();
+      allow create: if isAdmin() && isValidBuilding(incoming()) && isValidId(buildingId);
+      allow update: if isAdmin() && isValidBuilding(incoming());
+      allow delete: if isAdmin();
+    }
+
+    match /apartments/{apartmentId} {
+      allow read: if isAdmin();
+      allow create: if isAdmin() && isValidApartment(incoming()) && isValidId(apartmentId);
+      allow update: if isAdmin() && isValidApartment(incoming());
+      allow delete: if isAdmin();
+    }
+
+    match /tenants/{tenantId} {
+      allow read: if isAdmin();
+      allow create: if isAdmin() && isValidTenant(incoming()) && isValidId(tenantId);
+      allow update: if isAdmin() && isValidTenant(incoming());
+      allow delete: if isAdmin();
+    }
+
+    match /contracts/{contractId} {
+      allow read: if isAdmin();
+      allow create: if isAdmin() && isValidContract(incoming()) && isValidId(contractId);
+      allow update: if isAdmin() && isValidContract(incoming());
+      allow delete: if isAdmin();
+    }
+
+    match /invoices/{invoiceId} {
+      allow read: if isAdmin();
+      allow create: if isAdmin() && isValidInvoice(incoming()) && isValidId(invoiceId);
+      allow update: if isAdmin() && isValidInvoice(incoming());
+      allow delete: if isAdmin();
+    }
+
+    match /notifications/{notificationId} {
+      allow read: if isAdmin();
+      allow create: if isAdmin() && isValidNotification(incoming()) && isValidId(notificationId);
+      allow update: if isAdmin() && isValidNotification(incoming());
+      allow delete: if isAdmin();
+    }
+
+    match /maintenanceRequests/{requestId} {
+      allow read: if isAdmin();
+      allow create: if isAdmin() && isValidMaintenanceRequest(incoming()) && isValidId(requestId);
+      allow update: if isAdmin() && isValidMaintenanceRequest(incoming());
+      allow delete: if isAdmin();
+    }
+
+    match /expenses/{expenseId} {
+      allow read: if isAdmin();
+      allow create: if isAdmin() && isValidExpense(incoming()) && isValidId(expenseId);
+      allow update: if isAdmin() && isValidExpense(incoming());
+      allow delete: if isAdmin();
+    }
+
+    match /treasuries/{treasuryId} {
+      allow read: if isAdmin();
+      allow create: if isAdmin() && isValidTreasury(incoming()) && isValidId(treasuryId);
+      allow update: if isAdmin() && isValidTreasury(incoming());
+      allow delete: if isAdmin();
+    }
+
+    match /systemSettings/{docId} {
+      allow read: if isAdmin();
+      allow create: if isAdmin() && isValidSystemSettings(incoming()) && docId == 'current';
+      allow update: if isAdmin() && isValidSystemSettings(incoming());
+      allow delete: if false; // System settings should not be deleted
+    }
+
+    match /notificationSettings/{docId} {
+      allow read: if isAdmin();
+      allow create: if isAdmin() && isValidNotificationSettings(incoming()) && docId == 'current';
+      allow update: if isAdmin() && isValidNotificationSettings(incoming());
+      allow delete: if false;
+    }
+
+    match /users/{userId} {
+      allow read: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+      allow write: if isAdmin() || (isSignedIn() && request.auth.uid == userId);
+    }
+  }
+}

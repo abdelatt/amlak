@@ -14,7 +14,10 @@ export default function Dashboard() {
   };
 
   const totalBuildings = buildings.length;
-  const totalCapacity = buildings.reduce((sum, b) => sum + (b.floors * b.apartmentsPerFloor), 0);
+  const totalCapacity = buildings.reduce((sum, b) => {
+    const units = b.floorCounts ? b.floorCounts.reduce((acc, count) => acc + count, 0) : b.floors * (b.apartmentsPerFloor || 0);
+    return sum + units;
+  }, 0);
   const occupiedApartments = apartments.filter(a => a.status === 'occupied').length;
   const maintenanceApartments = apartments.filter(a => a.status === 'maintenance').length;
   const availableApartments = totalCapacity - occupiedApartments - maintenanceApartments;
@@ -28,7 +31,7 @@ export default function Dashboard() {
   const buildingStats = useMemo(() => {
     return buildings.map(b => {
       const bApts = apartments.filter(a => a.buildingId === b.id);
-      const total = b.floors * b.apartmentsPerFloor;
+      const total = b.floorCounts ? b.floorCounts.reduce((acc, count) => acc + count, 0) : b.floors * (b.apartmentsPerFloor || 0);
       const occupied = bApts.filter(a => a.status === 'occupied').length;
       const maintenance = bApts.filter(a => a.status === 'maintenance').length;
       const available = total - occupied - maintenance;

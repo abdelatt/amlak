@@ -1,11 +1,21 @@
 import { useState, FormEvent } from 'react';
 import { useApp } from '../AppContext';
-import { Search, User, Phone, CreditCard, Building2, MoreVertical, Plus, History, X, Calendar, DollarSign, Wrench, CheckCircle2, Clock, AlertCircle } from 'lucide-react';
-import { cn, formatCurrency } from '../lib/utils';
+import { Search, User, Phone, CreditCard, Building2, MoreVertical, Plus, History, X, Calendar, DollarSign, Wrench, CheckCircle2, Clock, AlertCircle, Printer } from 'lucide-react';
+import { cn, formatCurrency, formatDate } from '../lib/utils';
+import { handlePrint } from '../lib/pdfService';
 import { Tenant, Contract, Invoice, MaintenanceRequest } from '../types';
 
 export default function Tenants() {
-  const { tenants: allTenants, setTenants: setAllTenants, contracts, apartments, buildings, invoices, maintenanceRequests } = useApp();
+  const { 
+    tenants: allTenants, 
+    setTenants: setAllTenants, 
+    contracts, 
+    apartments, 
+    buildings, 
+    invoices, 
+    maintenanceRequests,
+    setError 
+  } = useApp();
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedTenant, setSelectedTenant] = useState<Tenant | null>(null);
 
@@ -13,24 +23,37 @@ export default function Tenants() {
   const [newTenant, setNewTenant] = useState({ name: '', phone: '', idNumber: '' });
   const [showSuccess, setShowSuccess] = useState(false);
 
-  const filteredTenants = allTenants.filter(t => 
-    t.name.includes(searchTerm) || t.phone.includes(searchTerm) || t.idNumber.includes(searchTerm)
-  );
+  const filteredTenants = allTenants.filter(t => {
+    const search = searchTerm.toLowerCase().trim();
+    if (!search) return true;
+    return t.name.toLowerCase().includes(search) || 
+           t.phone.includes(search) || 
+           t.idNumber.includes(search);
+  });
 
   const handleAddTenant = (e: FormEvent) => {
     e.preventDefault();
-    const tenant: Tenant = {
-      id: `t-${Date.now()}`,
-      name: newTenant.name,
-      phone: newTenant.phone,
-      idNumber: newTenant.idNumber,
-      email: `${newTenant.name.replace(/\s+/g, '.').toLowerCase()}@example.com`
-    };
-    setAllTenants([tenant, ...allTenants]);
-    setIsAddModalOpen(false);
-    setShowSuccess(true);
-    setTimeout(() => setShowSuccess(false), 3000);
-    setNewTenant({ name: '', phone: '', idNumber: '' });
+    try {
+      if (!newTenant.name.trim()) throw new Error('يرجى إدخال اسم الساكن');
+      if (!newTenant.phone.trim()) throw new Error('يرجى إدخال رقم الجوال');
+      if (!newTenant.idNumber.trim()) throw new Error('يرجى إدخال رقم الهوية');
+
+      const tenant: Tenant = {
+        id: `t-${Date.now()}`,
+        name: newTenant.name.trim(),
+        phone: newTenant.phone.trim(),
+        idNumber: newTenant.idNumber.trim(),
+        email: `${newTenant.name.trim().replace(/\s+/g, '.').toLowerCase()}@example.com`
+      };
+
+      setAllTenants([tenant, ...allTenants]);
+      setIsAddModalOpen(false);
+      setShowSuccess(true);
+      setTimeout(() => setShowSuccess(false), 3000);
+      setNewTenant({ name: '', phone: '', idNumber: '' });
+    } catch (err: any) {
+      setError(err.message || 'حدث خطأ أثناء إضافة الساكن');
+    }
   };
 
   const getTenantUnit = (tenantId: string) => {
@@ -66,13 +89,22 @@ export default function Tenants() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <h2 className="text-2xl font-bold text-slate-800">إدارة السكان</h2>
-        <button 
-          onClick={() => setIsAddModalOpen(true)}
-          className="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-700 transition-colors flex items-center shadow-sm"
-        >
-          <Plus className="w-4 h-4 ml-2" />
-          إضافة ساكن جديد
-        </button>
+        <div className="flex space-x-3 space-x-reverse">
+          <button 
+            onClick={() => handlePrint()}
+            className="flex items-center px-4 py-2 bg-white border border-slate-200 rounded-lg text-sm font-medium text-slate-600 hover:bg-slate-50 shadow-sm"
+          >
+            <Printer className="w-4 h-4 ml-2" />
+            طباعة سجل السكان
+          </button>
+          <button 
+            onClick={() => setIsAddModalOpen(true)}
+            className="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-700 transition-colors flex items-center shadow-sm"
+          >
+            <Plus className="w-4 h-4 ml-2" />
+            إضافة ساكن جديد
+          </button>
+        </div>
       </div>
 
       {showSuccess && (
@@ -136,7 +168,7 @@ export default function Tenants() {
                       {unit ? (
                         <div className="flex items-center text-sm text-slate-900">
                           <Building2 className="w-4 h-4 ml-2 text-blue-500" />
-                          {unit.building?.name} - شقة {unit.apartment?.apartmentNumber}
+                          <span className="truncate max-w-[200px]">{unit.building?.name} - شقة {unit.apartment?.apartmentNumber}</span>
                         </div>
                       ) : (
                         <span className="text-xs text-slate-400 italic">لا يوجد عقد نشط</span>
@@ -160,6 +192,24 @@ export default function Tenants() {
                   </tr>
                 );
               })}
+              {filteredTenants.length === 0 && (
+                <tr>
+                  <td colSpan={5} className="px-6 py-12 text-center">
+                    <div className="flex flex-col items-center">
+                      <Search className="w-10 h-10 text-slate-200 mb-3" />
+                      <p className="text-slate-500 font-bold">لا يوجد سكان يطابقون بحثك</p>
+                      {searchTerm && (
+                        <button 
+                          onClick={() => setSearchTerm('')}
+                          className="mt-2 text-blue-600 text-sm hover:underline"
+                        >
+                          مسح محرك البحث
+                        </button>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>
@@ -217,11 +267,11 @@ export default function Tenants() {
                         <div className="grid grid-cols-2 gap-4 text-xs">
                           <div>
                             <p className="text-slate-500 mb-1">تاريخ البدء</p>
-                            <p className="font-bold text-slate-700">{contract.startDate}</p>
+                            <p className="font-bold text-slate-700">{formatDate(contract.startDate)}</p>
                           </div>
                           <div>
                             <p className="text-slate-500 mb-1">تاريخ الانتهاء</p>
-                            <p className="font-bold text-slate-700">{contract.endDate}</p>
+                            <p className="font-bold text-slate-700">{formatDate(contract.endDate)}</p>
                           </div>
                           <div className="col-span-2 pt-2 border-t border-slate-50">
                             <p className="text-slate-500 mb-1">الإيجار السنوي</p>
@@ -255,7 +305,7 @@ export default function Tenants() {
                         <tr key={invoice.id} className="hover:bg-slate-50 transition-colors">
                           <td className="px-4 py-3 text-slate-700">{invoice.description}</td>
                           <td className="px-4 py-3 font-bold text-slate-900">{formatCurrency(invoice.amount)}</td>
-                          <td className="px-4 py-3 text-slate-500">{invoice.dueDate}</td>
+                          <td className="px-4 py-3 text-slate-500">{formatDate(invoice.dueDate)}</td>
                           <td className="px-4 py-3">
                             <span className={cn(
                               "px-2 py-0.5 rounded-full text-[10px] font-bold",
@@ -299,7 +349,7 @@ export default function Tenants() {
                           <div>
                             <p className="text-sm font-bold text-slate-900">{request.title}</p>
                             <p className="text-xs text-slate-500 mt-0.5">{request.description}</p>
-                            <p className="text-[10px] text-slate-400 mt-1">شقة {apt?.apartmentNumber} • {request.date}</p>
+                            <p className="text-[10px] text-slate-400 mt-1">شقة {apt?.apartmentNumber} • {formatDate(request.date)}</p>
                           </div>
                         </div>
                         <div className="text-right">

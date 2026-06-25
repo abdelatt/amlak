@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
 import { useApp } from '../AppContext';
 import { currentUser } from '../data/mockData';
-import { formatCurrency, cn } from '../lib/utils';
-import { Search, Filter, Plus, AlertCircle, Clock, CheckCircle2, XCircle, Building2, Wrench, X, User as UserIcon } from 'lucide-react';
+import { formatCurrency, cn, formatDate } from '../lib/utils';
+import { Search, Filter, Plus, AlertCircle, Clock, CheckCircle2, XCircle, Building2, Wrench, X, User as UserIcon, Printer, DollarSign, ChevronDown } from 'lucide-react';
+import { handlePrint } from '../lib/pdfService';
 
 export default function Maintenance() {
-  const { maintenanceRequests: requests, setMaintenanceRequests: setRequests, apartments, buildings, tenants } = useApp();
+  const { maintenanceRequests: requests, setMaintenanceRequests: setRequests, apartments, buildings, tenants, setError } = useApp();
   const [filter, setFilter] = useState<'all' | 'pending' | 'in_progress' | 'completed' | 'cancelled'>('all');
   const [searchTerm, setSearchTerm] = useState('');
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -16,17 +17,11 @@ export default function Maintenance() {
     priority: 'medium' as 'low' | 'medium' | 'high',
   });
 
-  const [activeDropdownId, setActiveDropdownId] = useState<string | null>(null);
-
-  React.useEffect(() => {
-    const handleClickOutside = () => setActiveDropdownId(null);
-    if (activeDropdownId) {
-      window.addEventListener('click', handleClickOutside);
-    }
-    return () => window.removeEventListener('click', handleClickOutside);
-  }, [activeDropdownId]);
-
   const [showSuccess, setShowSuccess] = useState(false);
+  const [completeRequestModal, setCompleteRequestModal] = useState<{ id: string, title: string } | null>(null);
+  const [completionCost, setCompletionCost] = useState('');
+  const [selectedTreasuryId, setSelectedTreasuryId] = useState('');
+  const { expenses, setExpenses, treasuries, setTreasuries } = useApp();
 
   const getUnitDetails = (apartmentId: string) => {
     const apartment = apartments.find(a => a.id === apartmentId);
@@ -63,33 +58,115 @@ export default function Maintenance() {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newRequest.title || !newRequest.apartmentId) return;
+    try {
+      if (!newRequest.title.trim()) throw new Error('يرجى إدخال عنوان الطلب');
+      if (!newRequest.apartmentId) throw new Error('يرجى اختيار الشقة');
+      if (!newRequest.description.trim()) throw new Error('يرجى إدخال وصف للمشكلة');
 
-    const request = {
-      id: `req-${Date.now()}`,
-      ...newRequest,
-      status: 'pending' as const,
-      date: new Date().toISOString().split('T')[0],
-    };
+      const request = {
+        id: `req-${Date.now()}`,
+        ...newRequest,
+        status: 'pending' as const,
+        date: new Date().toISOString().split('T')[0],
+      };
 
-    setRequests([request, ...requests]);
-    setIsModalOpen(false);
-    setNewRequest({ title: '', description: '', apartmentId: '', priority: 'medium' });
-    setShowSuccess(true);
-    setTimeout(() => setShowSuccess(false), 3000);
+      setRequests([request, ...requests]);
+      setIsModalOpen(false);
+      setNewRequest({ title: '', description: '', apartmentId: '', priority: 'medium' });
+      setShowSuccess(true);
+      setTimeout(() => setShowSuccess(false), 3000);
+    } catch (err: any) {
+      setError(err.message || 'حدث خطأ أثناء إرسال طلب الصيانة');
+    }
+  };
+
+  const updateStatus = (id: string, status: any) => {
+    try {
+      if (status === 'completed') {
+        const req = requests.find(r => r.id === id);
+        if (req) {
+          setCompleteRequestModal({ id, title: req.title });
+          setCompletionCost('');
+          setSelectedTreasuryId(treasuries[0]?.id || '');
+          return;
+        }
+      }
+      setRequests(requests.map(r => 
+        r.id === id ? { ...r, status } : r
+      ));
+    } catch (err) {
+      setError('فشل تحديث حالة الطلب');
+    }
+  };
+
+  const handleFinalizeCompletion = async () => {
+    if (!completeRequestModal) return;
+    try {
+      const cost = parseFloat(completionCost) || 0;
+      const request = requests.find(r => r.id === completeRequestModal.id);
+      if (!request) return;
+
+      if (cost > 0 && !selectedTreasuryId) {
+        setError('يرجى اختيار الخزينة للصرف');
+        return;
+      }
+
+      // Update maintenance request
+      await setRequests(requests.map(r => 
+        r.id === completeRequestModal.id ? { ...r, status: 'completed', cost, treasuryId: selectedTreasuryId } : r
+      ));
+
+      // Create expense and update treasury
+      if (cost > 0) {
+        const { apartment } = getUnitDetails(request.apartmentId);
+        const newExpense = {
+          id: `exp-maint-${Date.now()}`,
+          category: 'maintenance' as const,
+          amount: cost,
+          date: new Date().toISOString().split('T')[0],
+          description: `صيانة: ${request.title} (وحدة ${apartment?.apartmentNumber})`,
+          relatedId: request.id,
+          buildingId: apartment?.buildingId,
+          apartmentId: request.apartmentId,
+          treasuryId: selectedTreasuryId
+        };
+        await setExpenses([...expenses, newExpense]);
+
+        // Update Treasury Balance
+        const updatedTreasuries = treasuries.map(t => 
+          t.id === selectedTreasuryId ? { ...t, balance: t.balance - cost } : t
+        );
+        await setTreasuries(updatedTreasuries);
+      }
+
+      setCompleteRequestModal(null);
+      setShowSuccess(true);
+      setTimeout(() => setShowSuccess(false), 3000);
+    } catch (err) {
+      setError('حدث خطأ أثناء إتمام الطلب وتسجيل التكلفة');
+    }
   };
 
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <h2 className="text-2xl font-bold text-slate-800">إدارة الصيانة</h2>
-        <button 
-          onClick={() => setIsModalOpen(true)}
-          className="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-700 transition-colors flex items-center shadow-sm"
-        >
-          <Plus className="w-4 h-4 ml-2" />
-          طلب صيانة جديد
-        </button>
+        <div className="flex space-x-3 space-x-reverse">
+          <button 
+            onClick={() => handlePrint()}
+            className="flex items-center px-4 py-2 bg-white border border-slate-200 rounded-lg text-sm font-medium text-slate-600 hover:bg-slate-50 shadow-sm"
+          >
+            <Printer className="w-4 h-4 ml-2" />
+            طباعة الطلبات
+          </button>
+          <button 
+            onClick={() => setIsModalOpen(true)}
+            className="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-700 transition-colors flex items-center shadow-sm"
+          >
+            <Plus className="w-4 h-4 ml-2" />
+            طلب صيانة جديد
+          </button>
+        </div>
       </div>
 
       {showSuccess && (
@@ -194,7 +271,7 @@ export default function Maintenance() {
                       )}
                       <span className="mx-2">•</span>
                       <Clock className="w-3.5 h-3.5 ml-1" />
-                      {request.date}
+                      {formatDate(request.date)}
                     </div>
                   </div>
                 </div>
@@ -204,39 +281,24 @@ export default function Maintenance() {
                       التكلفة: {formatCurrency(request.cost)}
                     </div>
                   )}
-                  <div className="relative">
-                    <button 
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setActiveDropdownId(activeDropdownId === request.id ? null : request.id);
-                      }}
-                      className="text-blue-600 hover:text-blue-800 text-sm font-bold flex items-center gap-1"
+                  <div className="relative group">
+                    <select
+                      value={request.status}
+                      onChange={(e) => updateStatus(request.id, e.target.value as any)}
+                      className={cn(
+                        "appearance-none pr-8 pl-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all",
+                        request.status === 'pending' ? "bg-amber-50 text-amber-700 border-amber-200" :
+                        request.status === 'in_progress' ? "bg-blue-50 text-blue-700 border-blue-200" :
+                        request.status === 'completed' ? "bg-emerald-50 text-emerald-700 border-emerald-200" :
+                        "bg-red-50 text-red-700 border-red-200"
+                      )}
                     >
-                      تحديث الحالة
-                    </button>
-                    {activeDropdownId === request.id && (
-                      <div className="absolute left-0 top-full mt-1 w-40 bg-white border border-slate-200 rounded-xl shadow-xl z-20 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200">
-                        {(['pending', 'in_progress', 'completed', 'cancelled'] as const).map((status) => (
-                          <button
-                            key={status}
-                            onClick={() => {
-                              setRequests(requests.map(r => 
-                                r.id === request.id ? { ...r, status } : r
-                              ));
-                              setActiveDropdownId(null);
-                            }}
-                            className="w-full text-right px-4 py-2 text-xs hover:bg-slate-50 transition-colors flex items-center justify-between"
-                          >
-                            <span>
-                              {status === 'pending' ? 'معلق' : 
-                               status === 'in_progress' ? 'قيد التنفيذ' : 
-                               status === 'completed' ? 'مكتمل' : 'ملغي'}
-                            </span>
-                            {request.status === status && <CheckCircle2 className="w-3 h-3 text-blue-600" />}
-                          </button>
-                        ))}
-                      </div>
-                    )}
+                      <option value="pending">معلق</option>
+                      <option value="in_progress">قيد التنفيذ</option>
+                      <option value="completed">مكتمل</option>
+                      <option value="cancelled">ملغي</option>
+                    </select>
+                    <ChevronDown className="w-3 h-3 absolute left-2 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none group-hover:text-slate-600 transition-colors" />
                   </div>
                 </div>
               </div>
@@ -249,6 +311,82 @@ export default function Maintenance() {
           )}
         </div>
       </div>
+
+      {/* Completion Modal */}
+      {completeRequestModal && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
+          <div className="bg-white rounded-2xl w-full max-w-sm shadow-2xl overflow-hidden animate-in fade-in zoom-in duration-200">
+            <div className="p-6 border-b border-slate-100 flex justify-between items-center bg-emerald-50/50">
+              <h3 className="text-lg font-bold text-slate-800">إتمام طلب الصيانة</h3>
+              <button onClick={() => setCompleteRequestModal(null)} className="p-2 hover:bg-white rounded-full transition-colors border border-transparent">
+                <X className="w-5 h-5 text-slate-400" />
+              </button>
+            </div>
+            <div className="p-6 space-y-4">
+              <div className="text-center">
+                <div className="w-12 h-12 bg-emerald-100 rounded-full flex items-center justify-center mx-auto mb-3">
+                  <CheckCircle2 className="w-6 h-6 text-emerald-600" />
+                </div>
+                <p className="text-sm text-slate-600">سيتم تغيير حالة الطلب إلى <span className="font-bold text-emerald-600">"مكتمل"</span></p>
+                <p className="text-[11px] text-slate-400 mt-1">{completeRequestModal.title}</p>
+              </div>
+
+              <div className="space-y-4">
+                <div className="space-y-2">
+                  <label className="text-sm font-bold text-slate-700">تكلفة الصيانة (ر.س)</label>
+                  <div className="relative">
+                    <DollarSign className="w-4 h-4 absolute right-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                    <input 
+                      type="number" 
+                      step="0.01"
+                      placeholder="0.00"
+                      autoFocus
+                      value={completionCost}
+                      onChange={(e) => setCompletionCost(e.target.value)}
+                      className="w-full px-4 py-2.5 pr-10 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold text-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    />
+                  </div>
+                </div>
+
+                {parseFloat(completionCost) > 0 && (
+                  <div className="space-y-2 animate-in fade-in slide-in-from-top-2 duration-200">
+                    <label className="text-sm font-bold text-slate-700">الخزينة المستخدمة للصرف</label>
+                    <select 
+                      value={selectedTreasuryId}
+                      onChange={(e) => setSelectedTreasuryId(e.target.value)}
+                      className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    >
+                      <option value="">اختر الخزينة...</option>
+                      {treasuries.map(t => (
+                        <option key={t.id} value={t.id}>
+                          {t.name} (الرصيد: {formatCurrency(t.balance)})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+                
+                <p className="text-[10px] text-slate-400">سيتم تسجيل هذا المبلغ كمصروف صيانة تلقائياً وخصمه من الخزينة المختارة</p>
+              </div>
+
+              <div className="flex gap-3 pt-2">
+                <button 
+                  onClick={handleFinalizeCompletion}
+                  className="flex-1 bg-emerald-600 text-white py-2.5 rounded-xl text-sm font-bold hover:bg-emerald-700 transition-colors shadow-lg shadow-emerald-500/20"
+                >
+                  إتمام وحفظ التكلفة
+                </button>
+                <button 
+                  onClick={() => setCompleteRequestModal(null)}
+                  className="flex-1 bg-slate-100 text-slate-600 py-2.5 rounded-xl text-sm font-bold hover:bg-slate-200 transition-colors"
+                >
+                  إلغاء
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* New Request Modal */}
       {isModalOpen && (

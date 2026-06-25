@@ -1,0 +1,148 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Represents a user in the system.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "role": { "type": "string", "enum": ["owner", "manager", "accountant"] },
+        "email": { "type": "string" }
+      },
+      "required": ["id", "name", "role", "email"]
+    },
+    "Building": {
+      "title": "Building",
+      "description": "A property building.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "address": { "type": "string" },
+        "floors": { "type": "number" },
+        "apartmentsPerFloor": { "type": "number" },
+        "floorCounts": { "type": "array", "items": { "type": "number" } }
+      },
+      "required": ["id", "name", "address", "floors", "apartmentsPerFloor"]
+    },
+    "Apartment": {
+      "title": "Apartment",
+      "description": "A unit within a building.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "buildingId": { "type": "string" },
+        "floorNumber": { "type": "number" },
+        "apartmentNumber": { "type": "string" },
+        "status": { "type": "string", "enum": ["available", "occupied", "maintenance"] },
+        "price": { "type": "number" },
+        "tenantId": { "type": "string" }
+      },
+      "required": ["id", "buildingId", "floorNumber", "apartmentNumber", "status", "price"]
+    },
+    "Tenant": {
+      "title": "Tenant",
+      "description": "A person or entity renting an apartment.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "phone": { "type": "string" },
+        "idNumber": { "type": "string" },
+        "email": { "type": "string" }
+      },
+      "required": ["id", "name", "phone", "idNumber"]
+    },
+    "Contract": {
+      "title": "Contract",
+      "description": "A rental agreement between the owner and a tenant.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "apartmentId": { "type": "string" },
+        "tenantId": { "type": "string" },
+        "startDate": { "type": "string" },
+        "endDate": { "type": "string" },
+        "annualRent": { "type": "number" },
+        "deposit": { "type": "number" },
+        "paymentFrequency": { "type": "string", "enum": ["monthly", "quarterly", "semi-annually", "annually"] },
+        "status": { "type": "string", "enum": ["active", "expired", "terminated"] },
+        "renewalReminderDays": { "type": "number" }
+      },
+      "required": ["id", "apartmentId", "tenantId", "startDate", "endDate", "annualRent", "deposit", "paymentFrequency", "status"]
+    },
+    "Invoice": {
+      "title": "Invoice",
+      "description": "A payment request.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "contractId": { "type": "string" },
+        "amount": { "type": "number" },
+        "dueDate": { "type": "string" },
+        "status": { "type": "string", "enum": ["paid", "unpaid", "overdue"] },
+        "description": { "type": "string" }
+      },
+      "required": ["id", "contractId", "amount", "dueDate", "status", "description"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "A system alert or notification.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "type": { "type": "string", "enum": ["contract_expiry", "rent_due", "maintenance", "system"] },
+        "title": { "type": "string" },
+        "message": { "type": "string" },
+        "date": { "type": "string" },
+        "isRead": { "type": "boolean" },
+        "relatedId": { "type": "string" }
+      },
+      "required": ["id", "type", "title", "message", "date", "isRead"]
+    },
+    "MaintenanceRequest": {
+      "title": "MaintenanceRequest",
+      "description": "A request for fixing something in an apartment.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "apartmentId": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "status": { "type": "string", "enum": ["pending", "in_progress", "completed", "cancelled"] },
+        "priority": { "type": "string", "enum": ["low", "medium", "high"] },
+        "cost": { "type": "number" },
+        "date": { "type": "string" }
+      },
+      "required": ["id", "apartmentId", "title", "description", "status", "priority", "date"]
+    },
+    "Expense": {
+      "title": "Expense",
+      "description": "A cost incurred by the property owner.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "category": { "type": "string", "enum": ["maintenance", "utilities", "salaries", "other"] },
+        "amount": { "type": "number" },
+        "date": { "type": "string" },
+        "description": { "type": "string" },
+        "relatedId": { "type": "string" },
+        "buildingId": { "type": "string" },
+        "apartmentId": { "type": "string" }
+      },
+      "required": ["id", "category", "amount", "date", "description"]
+    }
+  },
+  "firestore": {
+    "/buildings": { "schema": "Building", "description": "Collection of buildings." },
+    "/apartments": { "schema": "Apartment", "description": "Collection of apartments." },
+    "/tenants": { "schema": "Tenant", "description": "Collection of tenants." },
+    "/contracts": { "schema": "Contract", "description": "Collection of lease contracts." },
+    "/invoices": { "schema": "Invoice", "description": "Collection of invoices." },
+    "/notifications": { "schema": "Notification", "description": "Collection of user notifications." },
+    "/maintenanceRequests": { "schema": "MaintenanceRequest", "description": "Collection of maintenance requests." },
+    "/expenses": { "schema": "Expense", "description": "Collection of general expenses." },
+    "/users": { "schema": "User", "description": "Collection of users." }
+  }
+}

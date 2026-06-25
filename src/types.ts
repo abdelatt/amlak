@@ -22,9 +22,20 @@ export interface Apartment {
 export interface Building {
   id: string;
   name: string;
+  ownerId?: string;
   address: string;
   floors: number;
   apartmentsPerFloor: number;
+  floorCounts?: number[]; // Number of apartments per floor (index 0 = Floor 1)
+  images?: string[];
+}
+
+export interface Owner {
+  id: string;
+  name: string;
+  phone: string;
+  email?: string;
+  managementFeePercentage: number;
 }
 
 export interface Tenant {
@@ -65,9 +76,11 @@ export interface NotificationSettings {
   rentDue: boolean;
   maintenance: boolean;
   expiryReminderDays: number;
+  rentDueReminderDays: number;
 }
 
 export type InvoiceStatus = 'paid' | 'unpaid' | 'overdue';
+export type InvoiceCategory = 'rent' | 'deposit' | 'other';
 
 export interface Invoice {
   id: string;
@@ -75,7 +88,16 @@ export interface Invoice {
   amount: number;
   dueDate: string;
   status: InvoiceStatus;
+  category: InvoiceCategory;
   description: string;
+  treasuryId?: string;
+}
+
+export interface Treasury {
+  id: string;
+  name: string;
+  type: 'cash' | 'bank';
+  balance: number;
 }
 
 export interface MaintenanceRequest {
@@ -86,6 +108,7 @@ export interface MaintenanceRequest {
   status: 'pending' | 'in_progress' | 'completed' | 'cancelled';
   priority: 'low' | 'medium' | 'high';
   cost?: number;
+  treasuryId?: string;
   date: string;
 }
 
@@ -98,6 +121,7 @@ export interface Expense {
   relatedId?: string; // e.g., maintenanceRequestId
   buildingId?: string;
   apartmentId?: string;
+  treasuryId?: string;
 }
 
 export interface SystemSettings {
@@ -105,4 +129,5 @@ export interface SystemSettings {
   vatNumber: string;
   vatRate: number;
   currency: string;
+  language?: 'ar' | 'en';
 }

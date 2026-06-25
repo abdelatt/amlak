@@ -1,5 +1,11 @@
-import { Building, Apartment, Tenant, Contract, Invoice, User, Notification, NotificationSettings, MaintenanceRequest, Expense, SystemSettings } from '../types';
+import { Building, Apartment, Tenant, Contract, Invoice, User, Notification, NotificationSettings, MaintenanceRequest, Expense, SystemSettings, Treasury, Owner } from '../types';
 import { addDays, subDays, format, subMonths } from 'date-fns';
+
+export const treasuries: Treasury[] = [
+  { id: 't1', name: 'الخزينة الرئيسية (نقدي)', type: 'cash', balance: 50000 },
+  { id: 't2', name: 'البنك الأهلي', type: 'bank', balance: 250000 },
+  { id: 't3', name: 'مصرف الراجحي', type: 'bank', balance: 180000 },
+];
 
 export const currentUser: User = {
   id: 'u1',
@@ -8,9 +14,16 @@ export const currentUser: User = {
   email: 'abdelatty.mansour1980@gmail.com'
 };
 
+export const owners: Owner[] = [
+  { id: 'ow1', name: 'عبدالعزيز الراجحي', phone: '0501112223', managementFeePercentage: 5 },
+  { id: 'ow2', name: 'خالد السبيعي', phone: '0554445556', managementFeePercentage: 7 },
+];
+
 export const buildings: Building[] = [
-  { id: 'b1', name: 'عمارة الياسمين', address: 'حي الياسمين، الرياض', floors: 4, apartmentsPerFloor: 4 },
-  { id: 'b2', name: 'برج العليا', address: 'شارع العليا، الرياض', floors: 6, apartmentsPerFloor: 2 },
+  { id: 'b1', name: 'عمارة الياسمين', ownerId: 'ow1', address: 'حي الياسمين، الرياض', floors: 4, apartmentsPerFloor: 4 },
+  { id: 'b2', name: 'برج العليا', ownerId: 'ow1', address: 'شارع العليا، الرياض', floors: 6, apartmentsPerFloor: 2 },
+  { id: 'b3', name: 'مجمع واحة الغد', ownerId: 'ow2', address: 'حي الملقا، الرياض', floors: 3, apartmentsPerFloor: 6 },
+  { id: 'b4', name: 'عقار جدة', ownerId: 'ow2', address: 'حي الاندلس، جدة', floors: 5, apartmentsPerFloor: 4 },
 ];
 
 export const apartments: Apartment[] = [
@@ -27,6 +40,13 @@ export const apartments: Apartment[] = [
   // Building 2, Floor 1
   { id: 'a9', buildingId: 'b2', floorNumber: 1, apartmentNumber: '11', status: 'occupied', price: 55000, tenantId: 't4' },
   { id: 'a10', buildingId: 'b2', floorNumber: 1, apartmentNumber: '12', status: 'occupied', price: 55000, tenantId: 't5' },
+  // Building 3, Floor 1
+  { id: 'a11', buildingId: 'b3', floorNumber: 1, apartmentNumber: 'G1', status: 'available', price: 42000 },
+  { id: 'a12', buildingId: 'b3', floorNumber: 1, apartmentNumber: 'G2', status: 'available', price: 42000 },
+  { id: 'a13', buildingId: 'b3', floorNumber: 1, apartmentNumber: 'G3', status: 'available', price: 42000 },
+  // Building 4, Jeddah
+  { id: 'a14', buildingId: 'b4', floorNumber: 1, apartmentNumber: '101', status: 'available', price: 28000 },
+  { id: 'a15', buildingId: 'b4', floorNumber: 1, apartmentNumber: '102', status: 'available', price: 28000 },
 ];
 
 export const tenants: Tenant[] = [
@@ -48,11 +68,11 @@ export const contracts: Contract[] = [
 ];
 
 export const invoices: Invoice[] = [
-  { id: 'inv1', contractId: 'c1', amount: 17500, dueDate: format(subDays(today, 10), 'yyyy-MM-dd'), status: 'overdue', description: 'إيجار النصف الثاني' },
-  { id: 'inv2', contractId: 'c2', amount: 2916.67, dueDate: format(addDays(today, 5), 'yyyy-MM-dd'), status: 'unpaid', description: 'إيجار شهر أكتوبر' },
-  { id: 'inv3', contractId: 'c3', amount: 9000, dueDate: format(subDays(today, 30), 'yyyy-MM-dd'), status: 'paid', description: 'إيجار الربع الأول' },
-  { id: 'inv4', contractId: 'c4', amount: 55000, dueDate: format(addDays(today, 60), 'yyyy-MM-dd'), status: 'unpaid', description: 'إيجار السنة الثانية' },
-  { id: 'inv5', contractId: 'c5', amount: 27500, dueDate: format(subDays(today, 2), 'yyyy-MM-dd'), status: 'overdue', description: 'إيجار النصف الأول' },
+  { id: 'inv1', contractId: 'c1', amount: 17500, dueDate: format(subDays(today, 10), 'yyyy-MM-dd'), status: 'overdue', category: 'rent', description: 'إيجار النصف الثاني' },
+  { id: 'inv2', contractId: 'c2', amount: 2916.67, dueDate: format(addDays(today, 5), 'yyyy-MM-dd'), status: 'unpaid', category: 'rent', description: 'إيجار شهر أكتوبر' },
+  { id: 'inv3', contractId: 'c3', amount: 9000, dueDate: format(subDays(today, 30), 'yyyy-MM-dd'), status: 'paid', category: 'rent', description: 'إيجار الربع الأول' },
+  { id: 'inv4', contractId: 'c4', amount: 55000, dueDate: format(addDays(today, 60), 'yyyy-MM-dd'), status: 'unpaid', category: 'rent', description: 'إيجار السنة الثانية' },
+  { id: 'inv5', contractId: 'c5', amount: 27500, dueDate: format(subDays(today, 2), 'yyyy-MM-dd'), status: 'overdue', category: 'rent', description: 'إيجار النصف الأول' },
 ];
 
 export const notifications: Notification[] = [
@@ -84,5 +104,6 @@ export const defaultNotificationSettings: NotificationSettings = {
   contractExpiry: true,
   rentDue: true,
   maintenance: true,
-  expiryReminderDays: 30
+  expiryReminderDays: 30,
+  rentDueReminderDays: 7
 };

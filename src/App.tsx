@@ -15,6 +15,7 @@ import Tenants from './pages/Tenants';
 import Maintenance from './pages/Maintenance';
 import Settings from './pages/Settings';
 import Reports from './pages/Reports';
+import Apartments from './pages/Apartments';
 
 export default function App() {
   // Handle GitHub Pages subpaths automatically
@@ -27,7 +28,9 @@ export default function App() {
           <Route path="/" element={<Layout />}>
             <Route index element={<Dashboard />} />
             <Route path="buildings" element={<Buildings />} />
+            <Route path="apartments" element={<Apartments />} />
             <Route path="accounting" element={<Accounting />} />
+            <Route path="treasuries" element={<Accounting defaultTab="treasuries" />} />
             <Route path="contracts" element={<Contracts />} />
             <Route path="notifications" element={<Notifications />} />
             <Route path="tenants" element={<Tenants />} />

@@ -1,19 +1,29 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useApp } from '../AppContext';
 import { Bell, Settings, CheckCircle2, AlertCircle, Calendar, Info, Trash2 } from 'lucide-react';
-import { cn } from '../lib/utils';
+import { cn, formatDate } from '../lib/utils';
 
 export default function Notifications() {
-  const { notifications, setNotifications } = useApp();
+  const { notifications, setNotifications, notificationSettings, setNotificationSettings } = useApp();
   const [activeTab, setActiveTab] = useState<'all' | 'unread' | 'settings'>('all');
-  const [settings, setSettings] = useState({
-    contractExpiry: true,
-    rentDue: true,
-    maintenance: true,
-    expiryReminderDays: 30
-  });
+  const [localSettings, setLocalSettings] = useState(notificationSettings);
+  const [saveSuccess, setSaveSuccess] = useState(false);
+
+  useEffect(() => {
+    setLocalSettings(notificationSettings);
+  }, [notificationSettings]);
 
   const filteredNotifications = notifications.filter(n => activeTab === 'all' || !n.isRead);
+
+  const handleSaveSettings = async () => {
+    try {
+      await setNotificationSettings(localSettings);
+      setSaveSuccess(true);
+      setTimeout(() => setSaveSuccess(false), 3000);
+    } catch (err) {
+      console.error("Failed to save settings", err);
+    }
+  };
 
   const handleMarkAsRead = (id: string) => {
     setNotifications(notifications.map(n => n.id === id ? { ...n, isRead: true } : n));
@@ -79,7 +89,7 @@ export default function Notifications() {
                 <div className="flex-1">
                   <div className="flex justify-between items-start">
                     <h3 className={cn("text-sm font-bold", !n.isRead ? "text-slate-900" : "text-slate-600")}>{n.title}</h3>
-                    <span className="text-xs text-slate-400">{n.date}</span>
+                    <span className="text-xs text-slate-400">{formatDate(n.date)}</span>
                   </div>
                   <p className="text-sm text-slate-500 mt-1">{n.message}</p>
                 </div>
@@ -125,12 +135,12 @@ export default function Notifications() {
                 </div>
                 <input 
                   type="checkbox" 
-                  checked={settings.contractExpiry} 
-                  onChange={(e) => setSettings({...settings, contractExpiry: e.target.checked})}
+                  checked={localSettings.contractExpiry} 
+                  onChange={(e) => setLocalSettings({...localSettings, contractExpiry: e.target.checked})}
                   className="w-5 h-5 rounded border-slate-300 text-blue-600 focus:ring-blue-500" 
                 />
               </div>
-
+ 
               <div className="flex items-center justify-between p-4 bg-slate-50 rounded-xl border border-slate-100">
                 <div className="flex items-center">
                   <AlertCircle className="w-5 h-5 text-red-600 ml-3" />
@@ -141,12 +151,12 @@ export default function Notifications() {
                 </div>
                 <input 
                   type="checkbox" 
-                  checked={settings.rentDue} 
-                  onChange={(e) => setSettings({...settings, rentDue: e.target.checked})}
+                  checked={localSettings.rentDue} 
+                  onChange={(e) => setLocalSettings({...localSettings, rentDue: e.target.checked})}
                   className="w-5 h-5 rounded border-slate-300 text-blue-600 focus:ring-blue-500" 
                 />
               </div>
-
+ 
               <div className="flex items-center justify-between p-4 bg-slate-50 rounded-xl border border-slate-100">
                 <div className="flex items-center">
                   <Info className="w-5 h-5 text-emerald-600 ml-3" />
@@ -157,36 +167,77 @@ export default function Notifications() {
                 </div>
                 <input 
                   type="checkbox" 
-                  checked={settings.maintenance} 
-                  onChange={(e) => setSettings({...settings, maintenance: e.target.checked})}
+                  checked={localSettings.maintenance} 
+                  onChange={(e) => setLocalSettings({...localSettings, maintenance: e.target.checked})}
                   className="w-5 h-5 rounded border-slate-300 text-blue-600 focus:ring-blue-500" 
                 />
               </div>
             </div>
           </div>
 
-          <div>
-            <h3 className="text-lg font-bold text-slate-800 mb-4">فترة التنبيه المسبق</h3>
-            <div className="p-4 bg-slate-50 rounded-xl border border-slate-100">
-              <label className="block text-sm font-medium text-slate-700 mb-2">تنبيه قبل انتهاء العقد بـ (يوم):</label>
-              <div className="flex items-center space-x-4 space-x-reverse">
-                <input 
-                  type="range" 
-                  min="7" 
-                  max="90" 
-                  step="1" 
-                  value={settings.expiryReminderDays}
-                  onChange={(e) => setSettings({...settings, expiryReminderDays: parseInt(e.target.value)})}
-                  className="flex-1 h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-blue-600" 
-                />
-                <span className="w-12 text-center font-bold text-blue-600">{settings.expiryReminderDays}</span>
+          <div className="space-y-6">
+            <h3 className="text-lg font-bold text-slate-800 mb-4">فترات التنبيه المسبق</h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="p-4 bg-slate-50 rounded-xl border border-slate-100">
+                <label className="block text-sm font-bold text-slate-700 mb-3">تنبيه قبل انتهاء العقد بـ (يوم):</label>
+                <div className="flex items-center gap-4">
+                  <input 
+                    type="range" 
+                    min="1" 
+                    max="180" 
+                    step="1" 
+                    value={localSettings.expiryReminderDays}
+                    onChange={(e) => setLocalSettings({...localSettings, expiryReminderDays: parseInt(e.target.value)})}
+                    className="flex-1 h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-blue-600" 
+                  />
+                  <input 
+                    type="number"
+                    min="1"
+                    max="180"
+                    value={localSettings.expiryReminderDays}
+                    onChange={(e) => setLocalSettings({...localSettings, expiryReminderDays: Math.max(1, parseInt(e.target.value) || 0)})}
+                    className="w-20 px-3 py-1 bg-white border border-slate-200 rounded-lg text-center font-bold text-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
               </div>
-              <p className="text-xs text-slate-500 mt-3 italic">سيتم إرسال تنبيهات استباقية لتجديد العقود بناءً على هذه الفترة.</p>
+
+              <div className="p-4 bg-slate-50 rounded-xl border border-slate-100">
+                <label className="block text-sm font-bold text-slate-700 mb-3">تنبيه قبل استحقاق الإيجار بـ (يوم):</label>
+                <div className="flex items-center gap-4">
+                  <input 
+                    type="range" 
+                    min="0" 
+                    max="60" 
+                    step="1" 
+                    value={localSettings.rentDueReminderDays}
+                    onChange={(e) => setLocalSettings({...localSettings, rentDueReminderDays: parseInt(e.target.value)})}
+                    className="flex-1 h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-blue-600" 
+                  />
+                  <input 
+                    type="number"
+                    min="0"
+                    max="60"
+                    value={localSettings.rentDueReminderDays}
+                    onChange={(e) => setLocalSettings({...localSettings, rentDueReminderDays: Math.max(0, parseInt(e.target.value) || 0)})}
+                    className="w-20 px-3 py-1 bg-white border border-slate-200 rounded-lg text-center font-bold text-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+              </div>
             </div>
+            <p className="text-xs text-slate-500 italic">سيتم إرسال تنبيهات استباقية بناءً على هذه الفترات الزمنية المحددة.</p>
           </div>
 
-          <div className="flex justify-end pt-4 border-t border-slate-100">
-            <button className="bg-blue-600 text-white px-6 py-2 rounded-lg text-sm font-bold hover:bg-blue-700 transition-colors">
+          <div className="flex justify-between items-center pt-4 border-t border-slate-100">
+            {saveSuccess && (
+              <span className="text-emerald-600 text-sm font-bold flex items-center gap-1">
+                <CheckCircle2 className="w-4 h-4" />
+                تم حفظ الإعدادات بنجاح
+              </span>
+            )}
+            <button 
+              onClick={handleSaveSettings}
+              className="bg-blue-600 text-white px-6 py-2 rounded-lg text-sm font-bold hover:bg-blue-700 transition-colors mr-auto"
+            >
               حفظ الإعدادات
             </button>
           </div>
