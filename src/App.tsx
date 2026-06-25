@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { HashRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AppProvider } from './AppContext';
 import Layout from './components/Layout';
 import Dashboard from './pages/Dashboard';
@@ -18,12 +18,9 @@ import Reports from './pages/Reports';
 import Apartments from './pages/Apartments';
 
 export default function App() {
-  // Handle GitHub Pages subpaths automatically
-  const basename = window.location.pathname.split('/')[1] ? `/${window.location.pathname.split('/')[1]}` : '/';
-
   return (
     <AppProvider>
-      <BrowserRouter basename={basename}>
+      <HashRouter>
         <Routes>
           <Route path="/" element={<Layout />}>
             <Route index element={<Dashboard />} />
@@ -40,7 +37,7 @@ export default function App() {
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>
         </Routes>
-      </BrowserRouter>
+      </HashRouter>
     </AppProvider>
   );
 }
